@@ -210,7 +210,6 @@ FS.StorageAdapter = function(storeName, options, api) {
         self.adapter.remove(result.fileKey, function (err) {
           if (err) console.error('Cannot remove unclaimed ' + storeName + ' copy', err);
         });
-        if (typeof self.onDiscardCopy === 'function') self.onDiscardCopy(fileObj);
       }));
 
       // There is code in transform that may have set the original file size, too.
