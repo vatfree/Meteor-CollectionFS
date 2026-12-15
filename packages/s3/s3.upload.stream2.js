@@ -25,6 +25,8 @@ AWS.S3.prototype.createWriteStream = function(params, options) {
   var currentChunk = Buffer(0);
   var maxChunkSize = 5242880;
   var multipartUploadID = null;
+  var uploadFailed = false;
+  var aborting = false;
   var waitingCallback;
   var fileKey = params && (params.fileKey || params.Key);
 
@@ -71,21 +73,25 @@ AWS.S3.prototype.createWriteStream = function(params, options) {
     });
   };
 
-  writeStream.on('error', function () {
-    if (multipartUploadID) {
-      if (FS.debug) {
-        console.log('SA S3 - ERROR!!');
-      }
-      self.abortMultipartUpload({
-        Bucket: params.Bucket,
-        Key: params.Key,
-        UploadId: multipartUploadID
-      }, function (err) {
-        if(err) {
-          console.error('SA S3 - Could not abort multipart upload', err)
-        }
-      });
+  function abortUpload() {
+    if (!multipartUploadID || aborting) return;
+    aborting = true;
+    if (FS.debug) {
+      console.log('SA S3 - ERROR!!');
     }
+    self.abortMultipartUpload({
+      Bucket: params.Bucket,
+      Key: params.Key,
+      UploadId: multipartUploadID
+    }, function (err) {
+      if (err) {
+        console.error('SA S3 - Could not abort multipart upload', err);
+      }
+    });
+  }
+  writeStream.on('error', function () {
+    uploadFailed = true;
+    abortUpload();
   });
 
   var flushChunk = function (callback, lastChunk) {
@@ -179,6 +185,11 @@ AWS.S3.prototype.createWriteStream = function(params, options) {
     } else {
       // Set the upload id
       multipartUploadID = data.UploadId;
+      // A transform can fail before S3 returns the upload ID.
+      if (uploadFailed) {
+        abortUpload();
+        return;
+      }
 
       // Call waiting callback
       if (typeof waitingCallback === 'function') {
