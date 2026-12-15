@@ -132,10 +132,9 @@ FS.Store.S3 = function(name, options) {
       return fileObj.collectionName + '/' + fileObj._id + '-' + (filenameInStore || filename);
     },
     getDirectUrl: function(fileKey, options) {
-        return S3.getSignedUrl('getObject', {
-            Bucket: bucket,
-            Key: folder + fileKey,
-        });
+        var params = { Bucket: bucket, Key: folder + fileKey };
+        if (options && options.download) params.ResponseContentDisposition = 'attachment';
+        return S3.getSignedUrl('getObject', params);
     },
     createReadStream: function(fileKey, options) {
 

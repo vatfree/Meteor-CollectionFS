@@ -93,7 +93,7 @@ FS.File.prototype.createReadStream = function (storeName) {
   }
 };
 
-FS.File.prototype.getDirectUrl = function (storeName) {
+FS.File.prototype.getDirectUrl = function (storeName, options) {
   var self = this;
 
   // Stream from the store using storage adapter
@@ -102,7 +102,7 @@ FS.File.prototype.getDirectUrl = function (storeName) {
     FS.debug &&
       console.log("fileObj.createReadStream creating read stream for store", storage.name);
     // return stream
-    return storage.adapter.getDirectUrl(self);
+    return storage.adapter.getDirectUrl(self, options);
   } else {
     throw new Meteor.Error("File not mounted");
   }

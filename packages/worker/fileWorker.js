@@ -40,9 +40,16 @@ FS.FileWorker.observe = function(fsCollection) {
         FS.debug && console.log("FileWorker ADDED - calling saveCopy", storeName, "on", serverNode, "for", fsFile._id);
         saveCopy(fsFile, storeName);
       },
-      changed: function(fsFile) {
-          // reset fsFile object, might have been cached
-          fsFile = new FS.File(fsFile);
+      changed: function(fsFile, previous) {
+        // Only logCopyFailure for this store requests a retry. Diagnostics,
+        // sibling stores and other metadata can change throughout a write.
+        function attempts(file) {
+          var copies = file.failures && file.failures.copies;
+          return (copies && copies[storeName] && copies[storeName].count) || 0;
+        }
+        if (attempts(fsFile) <= attempts(previous)) return;
+        // reset fsFile object, might have been cached
+        fsFile = new FS.File(fsFile);
         // changed will catch failures and retry them
         FS.debug && console.log("FileWorker CHANGED - calling saveCopy", storeName, "on", serverNode, "for", fsFile._id);
         saveCopy(fsFile, storeName);
@@ -110,7 +117,7 @@ FS.FileWorker.observe = function(fsCollection) {
  *  }
  */
 function getReadyQuery(storeName, serverNode) {
-  var selector = {uploadedAt: {$exists: true}};
+  var selector = {uploadedAt: {$exists: true}, deleted: {$ne: true}};
   selector['copies.' + storeName] = null;
   selector['failures.copies.' + storeName + '.doneTrying'] = {$ne: true};
   if (serverNode) {

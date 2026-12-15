@@ -315,7 +315,7 @@ FS.File.prototype.update = function (modifier, options, callback) {
  *
  * Updates the fileRecord from values currently set on the FS.File instance.
  */
-FS.File.prototype._saveChanges = function (what) {
+FS.File.prototype._saveChanges = function (what, onStored) {
   var self = this;
 
   if (!self.isMounted()) {
@@ -337,6 +337,12 @@ FS.File.prototype._saveChanges = function (what) {
     mod.$set.copies = self.copies;
   }
 
+  if (onStored) {
+    // A soft or hard delete can win while the storage backend is writing.
+    return self.collection.files.update(
+      { _id: self._id, deleted: { $ne: true } }, mod, onStored
+    );
+  }
   self.update(mod);
 };
 

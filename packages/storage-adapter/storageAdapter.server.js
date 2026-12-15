@@ -199,7 +199,19 @@ FS.StorageAdapter = function(storeName, options, api) {
         fileObj.copies[storeName].createdAt = fileObj.copies[storeName].updatedAt;
       }
 
-      fileObj._saveChanges(storeName);
+      fileObj._saveChanges(storeName, FS.Utility.safeCallback(function (error, count) {
+        if (error) {
+          console.error('Cannot persist metadata for ' + storeName, error);
+          return;
+        }
+        if (count !== 0) return;
+        // The worker may already have removed this key before the upload
+        // completed. Delete the late object through the retention-aware store.
+        self.adapter.remove(result.fileKey, function (err) {
+          if (err) console.error('Cannot remove unclaimed ' + storeName + ' copy', err);
+        });
+        if (typeof self.onDiscardCopy === 'function') self.onDiscardCopy(fileObj);
+      }));
 
       // There is code in transform that may have set the original file size, too.
       fileObj._saveChanges('_original');
